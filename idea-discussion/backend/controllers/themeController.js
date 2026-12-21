@@ -272,11 +272,13 @@ export const getThemeDetail = async (req, res) => {
     // キークエスチョンを取得
     const keyQuestions = await SharpQuestion.find({ themeId });
 
-    // 課題（問題点）を取得
-    const issues = await Problem.find({ themeId });
+    // 課題（問題点）を取得。sourceOriginId（元のスレッドの ID）は公開の応答に出さない
+    const issues = await Problem.find({ themeId }).select("-sourceOriginId");
 
     // 解決策を取得
-    const solutions = await Solution.find({ themeId });
+    const solutions = await Solution.find({ themeId }).select(
+      "-sourceOriginId"
+    );
 
     // 対話参加人数（1回以上発言した人数）。シャープな問いの有無に関係なく数えられる
     const participantCounts = await countParticipantsByTheme([theme._id]);

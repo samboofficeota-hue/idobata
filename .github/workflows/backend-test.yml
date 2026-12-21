@@ -1,0 +1,41 @@
+name: Backend tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      # テスト用の使い捨ての DB。テストは DB の中身を消すので、本番の接続先は絶対に設定しない
+      mongo:
+        image: mongo:8
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20 # 本番の Dockerfile と同じ
+          cache: npm
+      - run: npm ci
+      - name: Run tests
+        working-directory: idea-discussion/backend
+        run: npx vitest run --reporter=default --reporter=json --outputFile.json=/tmp/vitest.json
+      # MongoDB につながらないとテストは飛ばされ、合格に見えてしまうので、失敗にする
+      - name: Fail if any test was skipped
+        run: |
+          skipped=$(jq '.numPendingTests' /tmp/vitest.json)
+          echo "total: $(jq '.numTotalTests' /tmp/vitest.json), skipped: $skipped"
+          test "$skipped" = "0"

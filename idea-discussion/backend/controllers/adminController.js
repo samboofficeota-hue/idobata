@@ -116,7 +116,10 @@ const getProblemsByTheme = async (req, res) => {
 
   console.log(`[AdminController] Fetching problems for theme ${themeId}`);
   try {
-    const problems = await Problem.find({ themeId }).sort({ createdAt: -1 });
+    // sourceOriginId（元のスレッドの ID）は公開の応答に出さない
+    const problems = await Problem.find({ themeId })
+      .select("-sourceOriginId")
+      .sort({ createdAt: -1 });
     res.status(200).json(problems);
   } catch (error) {
     console.error(
@@ -139,7 +142,10 @@ const getSolutionsByTheme = async (req, res) => {
 
   console.log(`[AdminController] Fetching solutions for theme ${themeId}`);
   try {
-    const solutions = await Solution.find({ themeId }).sort({ createdAt: -1 });
+    // sourceOriginId（元のスレッドの ID）は公開の応答に出さない
+    const solutions = await Solution.find({ themeId })
+      .select("-sourceOriginId")
+      .sort({ createdAt: -1 });
     res.status(200).json(solutions);
   } catch (error) {
     console.error(

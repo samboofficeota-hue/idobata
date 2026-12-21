@@ -77,4 +77,21 @@ describe("Socket Service Tests", () => {
     expect(io.emit).toHaveBeenCalledTimes(2);
     expect(io.emit).toHaveBeenCalledWith("extraction-update", { type, data });
   });
+
+  test("events never carry the source thread id", () => {
+    const doc = {
+      toObject: () => ({ statement: "課題", sourceOriginId: "thread-id" }),
+    };
+    emitNewExtraction("theme", "thread", "problem", doc);
+    emitExtractionUpdate("theme", null, "solution", {
+      statement: "解決策",
+      sourceOriginId: "thread-id",
+    });
+
+    expect(io.emit).toHaveBeenCalledTimes(3);
+    for (const [, event] of io.emit.mock.calls) {
+      expect(event.data.statement).toBeTruthy();
+      expect(event.data).not.toHaveProperty("sourceOriginId");
+    }
+  });
 });

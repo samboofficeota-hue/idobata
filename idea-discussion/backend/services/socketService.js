@@ -1,5 +1,11 @@
 import { io } from "../server.js";
 
+// テーマの通知は誰でも受け取れるので、元のスレッドの ID（sourceOriginId）を外す
+const toPublicItem = (item) => {
+  const { sourceOriginId, ...rest } = item?.toObject?.() ?? item ?? {};
+  return rest;
+};
+
 /**
  * Emit a new extraction event to all clients subscribed to a theme or thread
  * @param {string} themeId - The theme ID
@@ -14,7 +20,7 @@ export function emitNewExtraction(themeId, threadId, type, data) {
 
   const event = {
     type,
-    data,
+    data: toPublicItem(data),
   };
 
   io.to(`theme:${themeId}`).emit("new-extraction", event);
@@ -41,7 +47,7 @@ export function emitExtractionUpdate(themeId, threadId, type, data) {
 
   const event = {
     type,
-    data,
+    data: toPublicItem(data),
   };
 
   io.to(`theme:${themeId}`).emit("extraction-update", event);
