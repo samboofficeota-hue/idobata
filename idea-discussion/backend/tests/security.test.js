@@ -33,6 +33,21 @@ const { default: questionRoutes } = await import("../routes/questionRoutes.js");
 const { default: themeChatRoutes } = await import(
   "../routes/themeChatRoutes.js"
 );
+const { default: themeRoutes } = await import("../routes/themeRoutes.js");
+const { default: themeProblemRoutes } = await import(
+  "../routes/themeProblemRoutes.js"
+);
+const { default: themeSolutionRoutes } = await import(
+  "../routes/themeSolutionRoutes.js"
+);
+const { default: themeQuestionRoutes } = await import(
+  "../routes/themeQuestionRoutes.js"
+);
+const { default: Theme } = await import("../models/Theme.js");
+const { default: Problem } = await import("../models/Problem.js");
+const { default: Solution } = await import("../models/Solution.js");
+const { default: SharpQuestion } = await import("../models/SharpQuestion.js");
+const { default: QuestionLink } = await import("../models/QuestionLink.js");
 const { default: authRoutes } = await import("../routes/authRoutes.js");
 const { default: ChatThread } = await import("../models/ChatThread.js");
 const { default: AdminUser } = await import("../models/AdminUser.js");
@@ -105,6 +120,10 @@ describe.skipIf(!mongoAvailable)("protected routes", () => {
     app.use("/api/users", userRoutes);
     app.use("/api/likes", likeRoutes);
     app.use("/api/questions", questionRoutes);
+    app.use("/api/themes", themeRoutes);
+    app.use("/api/themes/:themeId/problems", themeProblemRoutes);
+    app.use("/api/themes/:themeId/solutions", themeSolutionRoutes);
+    app.use("/api/themes/:themeId/questions", themeQuestionRoutes);
     app.use("/api/themes/:themeId/chat", themeChatRoutes);
     app.use("/api/auth", authRoutes);
     // 回数制限の動きを見るための小さな上限
@@ -247,6 +266,57 @@ describe.skipIf(!mongoAvailable)("protected routes", () => {
       token: signUserToken("intruder"),
     });
     expect(post.status).toBe(403);
+  });
+
+  it("does not expose the source thread id in public responses", async () => {
+    const theme = await Theme.create({ title: "公開", slug: "public-theme" });
+    const thread = await ChatThread.create({
+      themeId: theme._id,
+      userId: "source-owner",
+      sessionId: "s2",
+      messages: [],
+    });
+    const item = {
+      themeId: theme._id,
+      sourceType: "chat",
+      sourceOriginId: thread._id,
+    };
+    const problem = await Problem.create({ ...item, statement: "課題A" });
+    const solution = await Solution.create({ ...item, statement: "解決策A" });
+    const question = await SharpQuestion.create({
+      themeId: theme._id,
+      questionText: "問いA",
+    });
+    for (const [linkedItemType, doc, linkType] of [
+      ["problem", problem, "prompts_question"],
+      ["solution", solution, "answers_question"],
+    ]) {
+      await QuestionLink.create({
+        questionId: question._id,
+        linkedItemId: doc._id,
+        linkedItemType,
+        linkedItemTypeModel: doc.constructor.modelName,
+        linkType,
+        relevanceScore: 0.9,
+      });
+    }
+
+    const root = `/api/themes/${theme._id}`;
+    const responses = {
+      problems: await call("GET", `${root}/problems`),
+      solutions: await call("GET", `${root}/solutions`),
+      theme: await call("GET", `${root}/detail`),
+      question: await call("GET", `${root}/questions/${question._id}/details`),
+    };
+    for (const [name, res] of Object.entries(responses)) {
+      expect(res.status, name).toBe(200);
+      const json = JSON.stringify(res.body);
+      expect(json, name).toMatch(/課題A|解決策A/);
+      expect(json, name).not.toContain("sourceOriginId");
+      expect(json, name).not.toContain(thread._id.toString());
+    }
+    // 参加人数は、内部では今までどおり元のスレッドから数えられる
+    expect(responses.question.body.participantCount).toBe(1);
   });
 
   it("rejects MongoDB operators in requests", async () => {

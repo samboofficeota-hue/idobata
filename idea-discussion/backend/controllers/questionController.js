@@ -140,12 +140,17 @@ export const getQuestionDetails = async (req, res) => {
 
     // Fetch related problems and solutions
     // Using lean() for potentially better performance if we don't need Mongoose documents
+    // sourceOriginId（元のスレッドの ID）は公開の応答に出さない
     const relatedProblemsData = await Problem.find({
       _id: { $in: problemIds },
-    }).lean();
+    })
+      .select("-sourceOriginId")
+      .lean();
     const relatedSolutionsData = await Solution.find({
       _id: { $in: solutionIds },
-    }).lean();
+    })
+      .select("-sourceOriginId")
+      .lean();
 
     // Combine with relevanceScore and sort by relevanceScore
     const relatedProblems = relatedProblemsData
